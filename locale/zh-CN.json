@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "桌面守护",
+    "description": "打开「设置 → 桌面守护」查看双进程心跳、历史救援统计、恢复时间线和会话隔离。可在面板保存守护策略、重置熔断或确认计划内重启。自动续跑会发起模型请求，QQ 桥会话默认跳过。Host 离线时可查看 ~/.dsh/desktop-watchdog/watchdog.log。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

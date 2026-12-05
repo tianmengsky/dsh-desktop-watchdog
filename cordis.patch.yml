@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-desktop-watchdog
+      name: dsh-desktop-watchdog
+      config: {}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Desktop watchdog",
+    "description": "Open Settings → Desktop watchdog to see both process heartbeats, historical rescue statistics, recovery events and isolated sessions. Adjust recovery policy, clear breakers or confirm a planned restart there. Eligible automatic continuation can send model requests. QQ bridge sessions are skipped. When the Host is offline, see ~/.dsh/desktop-watchdog/watchdog.log.",
+    "detail": "docs/DETAIL.md"
+  }
+}
