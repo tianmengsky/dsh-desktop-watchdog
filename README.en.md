@@ -77,6 +77,10 @@ git clone https://github.com/tianmengsky/dsh-desktop-watchdog.git
 2. Select the cloned `dsh-desktop-watchdog` folder;
 3. Open **Settings → Desktop watchdog** to verify the green **Two-way protection active** badge.
 
+Starting with **v0.2.1**, loading the updated Host plugin automatically verifies and replaces an older background guardian. A pending planned restart defers the upgrade. The **Guardian upgraded** timeline entry shows both versions.
+
+If Desktop crashes again before its Host attaches, the guardian reads the new reports, verifies the modal shell's process identity and waits for it to exit before retrying with backoff. Retries count as one rescue per incident. A silent handoff can retry after 90 seconds only when the old processes have exited and the profile lock is free. A live lock owner can take longer to start. At the restart limit, the last crash dialog stays available for diagnosis.
+
 ---
 
 ## Configuration (`Settings → Desktop watchdog`)
@@ -96,10 +100,11 @@ git clone https://github.com/tianmengsky/dsh-desktop-watchdog.git
 
 ## Offline Testing
 
-All 46 unit tests use temporary directories, fake clocks, and injected process stubs—**no `npm install` required, and no live DSH or Guardian processes are ever touched**:
+The offline tests use temporary directories, fake clocks and injected process stubs. Run them directly from the checkout:
 
 ```powershell
 node --test --test-reporter=spec
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File test/identity.ps1
 npm run check
 npm pack --dry-run --ignore-scripts
 ```

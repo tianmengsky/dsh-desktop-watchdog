@@ -81,7 +81,9 @@ git clone https://github.com/tianmengsky/dsh-desktop-watchdog.git
 2. 选择刚刚克隆下来的 `dsh-desktop-watchdog` 文件夹即可热加载生效；
 3. 打开 **设置（Settings） → 桌面守护（Desktop watchdog）**，看到绿色 **「双向守护运行中」** 徽章即代表双进程握手成功。
 
-> **小贴士**：从旧版本升级插件后，如果需要使用面板右上角的「干净重启桌面端」按钮，手动退出并重开一次 DSH Desktop 即可让新版后台 `guardian` 接管。
+从 **v0.2.1** 起，新版 Host 插件加载后会核验并自动替换后台旧版 Guardian。若桌面端正在执行计划重启，升级会延后。可在「设置 → 桌面守护」时间线查看「保镖已热升级」及升级前后的版本号。
+
+若桌面端在新版 Host 接管前再次崩溃，Guardian 会从新报告定位弹窗外壳，核验进程身份，等待退出，再按退避策略重试。同一次事故只计一次救援。无新报告时，接管满 90 秒、旧进程均已退出且 profile 锁空闲才会重试；慢启动仍持锁时继续等待。达到熔断上限后保留最后的崩溃弹窗，供人工诊断。
 
 ---
 
@@ -151,8 +153,9 @@ git clone https://github.com/tianmengsky/dsh-desktop-watchdog.git
 本仓库全部测试均基于临时目录、模拟时钟与注入式进程桩编写，**无需 `npm install`，也绝不会在测试中终止任何真实的 DSH 或 Guardian 进程**：
 
 ```powershell
-# 运行全部 46 项离线单元测试（Host / Supervisor / Recovery / UI Client / PowerShell 身份断言）
+# 运行全部离线单元测试
 node --test --test-reporter=spec
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File test/identity.ps1
 
 # 语法静态检查
 npm run check

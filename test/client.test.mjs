@@ -159,3 +159,26 @@ test('only two trusted restart clicks within the 4-second window submit; unmount
   await ui.resolve()
   ui.unload()
 })
+
+test('timeline renders both startup retry reasons and guardian upgrade versions in both locales', async () => {
+  const ui = harness()
+  ui.live.recentEvents = [
+    { event: 'launch-retry', reason: 'startup-crash' },
+    { event: 'launch-retry', reason: 'handoff-timeout' },
+    { event: 'guardian-upgraded', from: '0.2.0', to: '0.2.1' }
+  ]
+  const cleanup = ui.mount()
+  await ui.resolve()
+  for (const [locale, expected] of [
+    ['zh-CN', ['启动未完成，重试拉起 · 启动阶段崩溃', '启动未完成，重试拉起 · 启动接管超时', '保镖已热升级 · 0.2.0 → 0.2.1']],
+    ['en-US', ['Startup incomplete, retrying launch · Crashed during startup',
+      'Startup incomplete, retrying launch · Startup handoff timed out', 'Guardian upgraded · 0.2.0 → 0.2.1']]
+  ]) {
+    ui.language(locale)
+    const list = find(ui.render(), node => node.type === 'ol')
+    const labels = Array.from(list.children[0], row => row.children[0].children.join(''))
+    assert.deepEqual(labels, expected)
+  }
+  for (const off of cleanup) off()
+  ui.unload()
+})

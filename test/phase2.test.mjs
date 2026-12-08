@@ -88,6 +88,68 @@ test('observing an inherited healthy guardian makes the next loss a rescue; fail
   assert.equal(deriveStats(db).guardianInitialLaunches, 0)
 })
 
+test('hot upgrade accepts concurrent heartbeats, defers for a pending restart and logs only the version change', async t => {
+  const db = fixture(t), calls = []
+  const guardian = { pid: 50, birth: 'old', version: '0.2.0', heartbeatAt: epoch }
+  db.put('host-state.json', { generation: 'current' })
+  db.put('guardian.json', guardian)
+  const monitor = monitorGuardian(db, {
+    now: () => epoch, alive: () => true,
+    identity: async (...args) => {
+      calls.push(args)
+      db.put('guardian.json', { ...guardian, heartbeatAt: epoch + 1 })
+      return { matches: true }
+    },
+    launch: async mode => { assert.equal(db.read('guardian.json'), null); calls.push(mode) }
+  }, 'boot', () => true, '0.2.1')
+  assert.equal((await monitor(true)).status, 'online')
+  db.put('restart-request.json', { generation: 'current', expiresAt: epoch })
+  assert.equal((await monitor()).status, 'restart-pending')
+  assert.deepEqual(calls, [])
+  db.put('restart-request.json', { generation: 'old', expiresAt: epoch + 20000 })
+  assert.deepEqual(await monitor(), { status: 'launched', reason: 'version-upgrade', from: '0.2.0', to: '0.2.1' })
+  assert.deepEqual(calls, [[50, 'old', false, true], [50, 'old', true, true], 'guardian'])
+  assert.deepEqual(db.recent('watchdog.log'), [{ event: 'guardian-upgraded', at: epoch, from: '0.2.0', to: '0.2.1' }])
+  assert.deepEqual(db.read('guardian-watch.json'), { instanceId: 'boot', launchedAt: epoch })
+  const stats = deriveStats(db)
+  assert.deepEqual([stats.guardianInitialLaunches, stats.hostRescuedGuardian, stats.lastGuardianRespawnAt], [0, 0, null])
+})
+
+test('hot upgrade rejects a changed guardian binding before termination', async t => {
+  const db = fixture(t)
+  db.put('guardian.json', { pid: 50, birth: 'old', version: '0.2.0', heartbeatAt: epoch })
+  const monitor = monitorGuardian(db, {
+    now: () => epoch, alive: () => true,
+    identity: async (_pid, _birth, terminate) => {
+      assert.equal(terminate, false)
+      db.put('guardian.json', { pid: 50, birth: 'replacement', version: '0.2.1', heartbeatAt: epoch })
+      return { matches: true }
+    }, launch: () => assert.fail('unexpected launch')
+  }, 'boot', () => true, '0.2.1')
+  assert.deepEqual(await monitor(), { status: 'lease-changed' })
+  assert.equal(db.read('guardian.json').birth, 'replacement')
+})
+
+test('late heartbeat at kernel termination fence quietly abandons replacement and propagates unrelated errors', async t => {
+  const db = fixture(t)
+  const guardian = { pid: 50, birth: 'same', heartbeatAt: epoch - 12001 }
+  db.put('guardian.json', guardian)
+  let error = 'Guardian lease changed'
+  const monitor = monitorGuardian(db, {
+    now: () => epoch, alive: () => true,
+    identity: async (_pid, _birth, terminate, script, lease) => {
+      assert.equal(script, true)
+      if (!terminate) return { matches: true }
+      assert.deepEqual(lease, guardian)
+      throw new Error(error)
+    }, launch: () => assert.fail('unexpected launch')
+  }, 'boot', () => true)
+  assert.deepEqual(await monitor(), { status: 'lease-changed' })
+  assert.deepEqual(db.recent('watchdog.log'), [])
+  error = 'Access denied'
+  await assert.rejects(monitor(), /Access denied/)
+})
+
 function service(t) {
   const db = fixture(t), routes = new Map(), server = new EventEmitter()
   const browserPeer = {}, apiPeer = {}

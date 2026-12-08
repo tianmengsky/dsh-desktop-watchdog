@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-watchdog",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Dual-process mutual watchdog for DeepSeek Harness Desktop on Windows: auto-closes crash dialogs, restarts DSH, resumes interrupted turns & armed goals, with a built-in settings dashboard.",
   "type": "module",
   "main": "./index.mjs",
